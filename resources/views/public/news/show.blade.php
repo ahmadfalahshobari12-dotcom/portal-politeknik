@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', $post['title'].' — Berita Politeknik Nusantara')
-@section('meta_description', $post['excerpt'])
+@section('title', $post->title.' - Berita Politeknik Nusantara')
+@section('meta_description', $post->excerpt ?: \Illuminate\Support\Str::limit(trim(strip_tags($post->body)), 150))
 
 @section('content')
     <x-breadcrumb-bar
@@ -10,35 +10,42 @@
         :breadcrumbs="[
             ['label' => 'Beranda', 'url' => route('home')],
             ['label' => 'Berita', 'url' => route('news.index')],
-            ['label' => 'Detail Berita'],
+            ['label' => \Illuminate\Support\Str::limit($post->title, 48)],
         ]" />
 
     <section class="py-gutter-xl bg-light-surface">
-        <div class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-lg">
+        <div class="max-w-7xl mx-auto px-gutter-lg lg:px-gutter-lg">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
                 {{-- ARTIKEL UTAMA --}}
-                <article class="lg:col-span-8 card overflow-hidden">
-                    @if ($post['image'])
-                        <img src="{{ asset($post['image']) }}" alt="{{ $post['image_alt'] }}"
+                <article class="lg:col-span-8 card overflow-hidden min-w-0">
+                    @if ($post->image_url)
+                        <img src="{{ $post->image_url }}" alt="{{ $post->title }}"
                              class="w-full aspect-video object-cover">
                     @endif
 
                     <div class="p-gutter-lg lg:p-gutter-xl flex flex-col gap-gutter-lg">
                         <header class="flex flex-col gap-gutter-sm border-b border-light-outline-variant pb-gutter-lg">
                             <div class="flex flex-wrap items-center gap-x-gutter-sm gap-y-gutter-xs">
-                                <x-badge variant="teal">{{ $post['category'] }}</x-badge>
-                                <time datetime="{{ $post['date'] }}" class="font-label text-label-md text-light-on-surface-variant tabular-nums">{{ $post['date_long'] }}</time>
-                                <span class="font-label text-label-md text-light-on-surface-variant">· {{ $post['author'] }}</span>
+                                <x-badge variant="teal">{{ $post->type_label }}</x-badge>
+                                <time datetime="{{ ($post->published_at ?? $post->created_at)?->toDateString() }}" class="font-label text-label-md text-light-on-surface-variant tabular-nums">{{ $post->date_long }}</time>
+                                <span class="font-label text-label-md text-light-on-surface-variant">&middot; {{ $post->user?->name ?? 'Redaksi Kampus' }}</span>
                             </div>
 
-                            <h1 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-light-on-surface text-balance">
-                                {{ $post['title'] }}
+                            <h1 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-light-on-surface text-balance break-words">
+                                {{ $post->title }}
                             </h1>
+
+                            @if ($post->excerpt)
+                                <p class="font-body text-body-lg text-light-on-surface-variant text-pretty">{{ $post->excerpt }}</p>
+                            @endif
                         </header>
 
+                        @php
+                            $paragraphs = collect(preg_split('/\R{2,}/', trim($post->body)))->filter()->values();
+                        @endphp
                         <div class="flex flex-col gap-gutter-md text-light-on-surface-variant max-w-prose">
-                            @foreach ($post['body'] as $paragraph)
-                                <p class="font-body {{ $loop->first ? 'text-body-lg text-light-on-surface' : 'text-body-md' }} text-pretty">
+                            @foreach ($paragraphs as $paragraph)
+                                <p class="font-body {{ $loop->first ? 'text-body-lg text-light-on-surface' : 'text-body-md' }} text-pretty whitespace-pre-line">
                                     {{ $paragraph }}
                                 </p>
                             @endforeach
@@ -49,26 +56,28 @@
                                 <x-icon name="arrow_back" class="text-title-md" />
                                 <span>Semua Berita Kampus</span>
                             </a>
-                            <span class="font-label text-label-sm text-light-on-surface-variant">{{ $post['author'] }}</span>
+                            <span class="font-label text-label-sm text-light-on-surface-variant">{{ $post->user?->name ?? 'Redaksi Kampus' }}</span>
                         </footer>
                     </div>
                 </article>
 
                 {{-- SIDEBAR PUBLIKASI LAINNYA --}}
-                <aside class="lg:col-span-4 flex flex-col gap-gutter-lg w-full">
+                <aside class="lg:col-span-4 flex flex-col gap-gutter-lg w-full min-w-0">
                     <div class="card p-gutter-lg flex flex-col gap-gutter-md">
                         <h2 class="font-title text-title-lg text-light-on-surface">Berita &amp; Pengumuman Lainnya</h2>
                         <div class="flex flex-col divide-y divide-light-outline-variant">
-                            @foreach ($related as $item)
-                                <a href="{{ $item['url'] }}" class="py-gutter-sm flex flex-col gap-gutter-xs group rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-deep-navy">
-                                    <span class="flex items-center gap-gutter-xs font-label text-label-sm text-teal-deep tabular-nums">
-                                        <time datetime="{{ $item['date'] }}">{{ $item['date_short'] }}</time>
-                                        <span aria-hidden="true">·</span>
-                                        <span>{{ $item['type_label'] }}</span>
+                            @forelse ($related as $item)
+                                <a href="{{ $item->url }}" class="py-gutter-sm flex flex-col gap-gutter-xs group rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-deep-navy">
+                                    <span class="flex flex-wrap items-center gap-gutter-xs font-label text-label-sm text-teal-deep tabular-nums">
+                                        <time datetime="{{ ($item->published_at ?? $item->created_at)?->toDateString() }}">{{ $item->date_short }}</time>
+                                        <span aria-hidden="true">&middot;</span>
+                                        <span>{{ $item->type_label }}</span>
                                     </span>
-                                    <span class="font-title text-title-md text-light-on-surface group-hover:text-teal-deep transition-colors duration-150">{{ $item['title'] }}</span>
+                                    <span class="font-title text-title-md text-light-on-surface group-hover:text-teal-deep transition-colors duration-150 break-words">{{ $item->title }}</span>
                                 </a>
-                            @endforeach
+                            @empty
+                                <p class="font-body text-body-md text-light-on-surface-variant py-gutter-sm">Belum ada publikasi lainnya.</p>
+                            @endforelse
                         </div>
                     </div>
 

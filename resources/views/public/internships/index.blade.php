@@ -1,14 +1,18 @@
 @extends('layouts.app')
 
-@section('title', 'Lowongan Magang Industri — Politeknik Nusantara')
-@section('meta_description', 'Lowongan magang bersertifikat konversi 20 SKS dari perusahaan mitra resmi Politeknik Nusantara. Filter berdasarkan mitra, mode kerja, dan status lowongan.')
+@section('title', 'Lowongan Magang Industri - Politeknik Nusantara')
+@section('meta_description', 'Lowongan magang bersertifikat konversi 20 SKS dari perusahaan mitra resmi Politeknik Nusantara. Filter berdasarkan mitra dan mode kerja.')
 
 @php
-    $hasFilter = $q !== '' || $partnerSlug !== '' || $mode !== '' || $status !== '';
+    $hasFilter = $q !== '' || $partnerSlug !== '' || $mode !== '' || $status !== 'open';
     $pillBase = 'px-gutter-md py-gutter-xs rounded-full font-label text-label-md transition-colors duration-150';
     $activePill = 'bg-teal-deep text-on-teal-deep';
     $idlePill = 'border border-light-outline-variant bg-light-surface text-light-on-surface-variant hover:border-teal-accent';
-    $baseQuery = array_filter(['q' => $q, 'mitra' => $partnerSlug, 'status' => $status]);
+    $baseQuery = array_filter([
+        'q' => $q,
+        'mitra' => $partnerSlug,
+        'status' => $status === 'open' ? null : $status,
+    ], fn ($value) => $value !== '' && $value !== null);
 @endphp
 
 @section('content')
@@ -24,7 +28,7 @@
     <section class="bg-light-surface-container-lowest border-b border-light-outline-variant py-gutter-lg">
         <div class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-lg flex flex-col gap-gutter-md">
             <form method="GET" action="{{ route('internships.index') }}" class="grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-end">
-                <div class="md:col-span-5">
+                <div class="md:col-span-4 min-w-0">
                     <label for="job-search" class="sr-only">Cari judul posisi atau nama mitra</label>
                     <div class="relative">
                         <span class="material-symbols-outlined text-title-md text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
@@ -34,7 +38,7 @@
                     </div>
                 </div>
 
-                <div class="md:col-span-4">
+                <div class="md:col-span-3 min-w-0">
                     <label for="job-partner" class="sr-only">Filter mitra industri</label>
                     <select id="job-partner" name="mitra" class="field" onchange="this.form.submit()">
                         <option value="">Semua Mitra Industri</option>
@@ -44,10 +48,9 @@
                     </select>
                 </div>
 
-                <div class="md:col-span-3">
+                <div class="md:col-span-2 min-w-0">
                     <label for="job-status" class="sr-only">Filter status lowongan</label>
                     <select id="job-status" name="status" class="field" onchange="this.form.submit()">
-                        <option value="">Semua Status</option>
                         @foreach ($statusOptions as $key => $item)
                             <option value="{{ $key }}" @selected($status === $key)>{{ $item['label'] }}</option>
                         @endforeach
@@ -58,10 +61,10 @@
                     <input type="hidden" name="mode" value="{{ $mode }}">
                 @endif
 
-                <div class="md:col-span-12 flex items-center gap-gutter-sm">
-                    <button type="submit" class="btn btn-navy btn-md">Terapkan Filter</button>
+                <div class="md:col-span-3 flex flex-wrap items-center gap-gutter-sm">
+                    <button type="submit" class="btn btn-navy btn-md flex-1">Terapkan Filter</button>
                     @if ($hasFilter)
-                        <a href="{{ route('internships.index') }}" class="btn btn-outline btn-md">Reset Filter</a>
+                        <a href="{{ route('internships.index') }}" class="btn btn-outline btn-md">Reset</a>
                     @endif
                 </div>
             </form>
@@ -99,7 +102,7 @@
                 <x-pagination :paginator="$jobs" />
             @else
                 <x-empty-state icon="work_off" title="Lowongan Magang Tidak Ditemukan"
-                               description="Ubah kata kunci pencarian atau setel ulang filter mitra, mode kerja, dan status.">
+                               description="Ubah kata kunci pencarian atau setel ulang filter mitra dan mode kerja.">
                     <a href="{{ route('internships.index') }}" class="btn btn-navy btn-md">Reset Filter</a>
                 </x-empty-state>
             @endif

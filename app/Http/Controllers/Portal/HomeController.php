@@ -3,35 +3,48 @@
 namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Portal\Concerns\HasFacilityData;
-use App\Http\Controllers\Portal\Concerns\HasInternshipData;
-use App\Http\Controllers\Portal\Concerns\HasPartnerData;
-use App\Http\Controllers\Portal\Concerns\HasPostData;
-use App\Http\Controllers\Portal\Concerns\HasStudyProgramData;
-use App\Http\Controllers\Portal\Concerns\ProvidesPortalData;
+use App\Models\Facility;
+use App\Models\HeroSlide;
+use App\Models\Internship;
+use App\Models\Page;
+use App\Models\Partner;
+use App\Models\Post;
+use App\Models\StudyProgram;
+use App\Models\Testimonial;
 use Illuminate\Contracts\View\View;
 
 class HomeController extends Controller
 {
-    use ProvidesPortalData;
-    use HasStudyProgramData;
-    use HasFacilityData;
-    use HasPostData;
-    use HasPartnerData;
-    use HasInternshipData;
-
     public function index(): View
     {
         return view('public.home', [
-            'heroSlides' => $this->heroSlides(),
-            'director' => $this->director(),
-            'featuredPrograms' => array_slice($this->studyPrograms(), 0, 4),
-            'partners' => $this->partners(),
-            'latestInternships' => $this->latestOpenInternships(4),
-            'latestNews' => array_slice($this->postsByType('berita'), 0, 2),
-            'latestAnnouncements' => array_slice($this->postsByType('pengumuman'), 0, 4),
-            'testimonials' => $this->testimonials(),
-            'featuredFacilities' => $this->facilities(),
+            'heroSlides' => HeroSlide::active()->ordered()->get(),
+            'welcome' => Page::published()->where('slug', 'sambutan-direktur')->first(),
+            'featuredPrograms' => StudyProgram::active()->ordered()->limit(4)->get(),
+            'partners' => Partner::active()
+                ->withCount(['internships as active_internships_count' => fn ($query) => $query->published()])
+                ->orderBy('name')
+                ->limit(6)
+                ->get(),
+            'latestInternships' => Internship::with('partner')
+                ->published()
+                ->orderByDesc('id')
+                ->limit(4)
+                ->get(),
+            'latestNews' => Post::published()
+                ->ofType(Post::TYPE_BERITA)
+                ->orderByDesc('published_at')
+                ->orderByDesc('id')
+                ->limit(2)
+                ->get(),
+            'latestAnnouncements' => Post::published()
+                ->ofType(Post::TYPE_PENGUMUMAN)
+                ->orderByDesc('published_at')
+                ->orderByDesc('id')
+                ->limit(4)
+                ->get(),
+            'testimonials' => Testimonial::active()->ordered()->limit(3)->get(),
+            'featuredFacilities' => Facility::active()->ordered()->limit(3)->get(),
         ]);
     }
 }

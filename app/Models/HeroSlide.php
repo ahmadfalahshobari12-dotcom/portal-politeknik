@@ -33,6 +33,11 @@ class HeroSlide extends Model
         return $query->where('is_active', true);
     }
 
+    public function getImageUrlAttribute(): ?string
+    {
+        return \App\Support\Media::url($this->image);
+    }
+
     public function scopeOrdered(Builder $query): Builder
     {
         return $query->orderBy('sort_order')->orderBy('id');

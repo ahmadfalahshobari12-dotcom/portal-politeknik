@@ -2,10 +2,38 @@
 
 namespace Tests\Feature;
 
+use App\Models\Facility;
+use App\Models\Internship;
+use App\Models\Page;
+use App\Models\Partner;
+use App\Models\Post;
+use App\Models\SiteLink;
+use App\Models\StudyProgram;
+use App\Models\User;
+use Database\Seeders\PartnerInternshipSeeder;
+use Database\Seeders\PortalContentSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class PublicPagesTest extends TestCase
 {
+    use RefreshDatabase;
+
+    private User $admin;
+
+    private User $editor;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->admin = User::factory()->admin()->create(['name' => 'Admin Redaksi']);
+        $this->editor = User::factory()->editor()->create(['name' => 'Editor Redaksi']);
+
+        $this->seed(PortalContentSeeder::class);
+        $this->seed(PartnerInternshipSeeder::class);
+    }
+
     public function test_all_public_index_pages_return_200(): void
     {
         $routes = [
@@ -24,243 +52,393 @@ class PublicPagesTest extends TestCase
         }
     }
 
-    public function test_home_page_shows_key_sections_and_data(): void
+    public function test_home_page_shows_database_content_only(): void
     {
+        $inactiveProgram = StudyProgram::factory()->inactive()->create(['name' => 'Prodi Nonaktif Rahasia']);
+        $inactiveFacility = Facility::factory()->inactive()->create(['name' => 'Fasilitas Nonaktif Rahasia']);
+        $inactiveSlide = \App\Models\HeroSlide::factory()->inactive()->create(['title' => 'Slide Nonaktif Rahasia']);
+        $inactiveTestimonial = \App\Models\Testimonial::factory()->inactive()->create(['name' => 'Testimoni Nonaktif Rahasia']);
+        $inactivePartner = Partner::factory()->inactive()->create(['name' => 'Mitra Nonaktif Rahasia']);
+        $draftPost = Post::factory()->berita()->draft()->create(['title' => 'Berita Draf Rahasia']);
+        $inactiveLink = SiteLink::factory()->inactive()->create(['label' => 'Tautan Nonaktif Rahasia']);
+        $activeLink = SiteLink::factory()->create(['label' => 'Tautan Aktif Rahasia']);
+
         $this->get('/')
             ->assertOk()
-            ->assertSee('Cetak Talenta Vokasi Siap Kerja')
+            ->assertSee('Pendidikan Vokasi yang Terhubung dengan Industri')
             ->assertSee('Program Studi Unggulan')
             ->assertSee('Mitra Industri Unggulan')
             ->assertSee('Lowongan Magang Terbaru')
-            ->assertSee('Testimoni Mahasiswa')
+            ->assertSee('Testimoni Mahasiswa &amp; Alumni', false)
             ->assertSee('Fasilitas Kampus')
-            ->assertSee('Dr. Ir. Hendrawan Kusuma, M.T.');
+            ->assertSee('Sambutan Direktur')
+            ->assertSee('D4 Teknologi Rekayasa Perangkat Lunak')
+            ->assertSee('PT Nusantara Teknologi Digital')
+            ->assertSee('Software QA Intern')
+            ->assertSee('Rina Kartika')
+            ->assertSee('Perpustakaan Terpadu')
+            ->assertSee('SIAKAD')
+            ->assertSee('Tautan Aktif Rahasia')
+            ->assertDontSee($inactiveProgram->name)
+            ->assertDontSee($inactiveFacility->name)
+            ->assertDontSee($inactiveSlide->title)
+            ->assertDontSee($inactiveTestimonial->name)
+            ->assertDontSee($inactivePartner->name)
+            ->assertDontSee($draftPost->title)
+            ->assertDontSee($inactiveLink->label)
+            ->assertDontSee('PT Manufaktur Presisi Nusantara')
+            ->assertDontSee('Draf Berita Kegiatan Bakti Sosial Mahasiswa');
     }
 
-    public function test_study_programs_can_be_filtered_by_jenjang(): void
+    public function test_profile_page_shows_published_pages(): void
     {
+        $draft = Page::factory()->draft()->create(['title' => 'Halaman Draf Rahasia']);
+
+        $this->get('/profil')
+            ->assertOk()
+            ->assertSeeInOrder(['Sambutan Direktur', 'Visi dan Misi', 'Sejarah Singkat'])
+            ->assertSee('Selamat datang di Portal Resmi Politeknik Nusantara.')
+            ->assertSee('Menjadi perguruan tinggi vokasi yang unggul')
+            ->assertDontSee($draft->title);
+    }
+
+    public function test_study_programs_show_only_active_records_and_support_jenjang_filter(): void
+    {
+        $inactive = StudyProgram::factory()->inactive()->create([
+            'name' => 'Prodi Nonaktif Rahasia',
+            'slug' => 'prodi-nonaktif-rahasia',
+        ]);
+
+        $this->get('/program-studi')
+            ->assertOk()
+            ->assertSee('D3 Teknik Informatika')
+            ->assertSee('D4 Teknologi Rekayasa Perangkat Lunak')
+            ->assertSee('D4 Manajemen Bisnis Internasional')
+            ->assertDontSee($inactive->name);
+
         $this->get('/program-studi?jenjang=D4')
             ->assertOk()
             ->assertSee('Teknologi Rekayasa Perangkat Lunak')
-            ->assertDontSee('Akuntansi Sektor Publik');
+            ->assertSee('Manajemen Bisnis Internasional')
+            ->assertDontSee('D3 Teknik Informatika')
+            ->assertDontSee('D3 Akuntansi');
 
         $this->get('/program-studi?jenjang=D3')
             ->assertOk()
-            ->assertSee('Akuntansi Sektor Publik')
-            ->assertSee('Teknik Elektronika')
-            ->assertDontSee('Teknologi Rekayasa Perangkat Lunak');
+            ->assertSee('D3 Teknik Informatika')
+            ->assertSee('D3 Akuntansi')
+            ->assertDontSee('D4 Teknologi Rekayasa Perangkat Lunak');
 
         // Nilai jenjang di luar daftar diabaikan (tampilkan semua).
         $this->get('/program-studi?jenjang=S1')
             ->assertOk()
-            ->assertSee('Teknologi Rekayasa Perangkat Lunak')
-            ->assertSee('Akuntansi Sektor Publik');
+            ->assertSee('D3 Teknik Informatika')
+            ->assertSee('D4 Teknologi Rekayasa Perangkat Lunak');
     }
 
-    public function test_study_program_detail_and_missing_slug(): void
+    public function test_study_program_detail_shows_active_program_and_hides_inactive(): void
     {
-        $this->get('/program-studi/teknik-otomasi-industri')
-            ->assertOk()
-            ->assertSee('Teknik Otomasi Industri')
-            ->assertSee('Automation Engineer')
-            ->assertSee('Laboratorium Otomasi')
-            ->assertSee('S.Tr.T');
+        $inactive = StudyProgram::factory()->inactive()->create(['slug' => 'prodi-nonaktif-rahasia']);
 
+        $this->get('/program-studi/d3-teknik-informatika')
+            ->assertOk()
+            ->assertSee('D3 Teknik Informatika')
+            ->assertSee('D3 Ahli Madya')
+            ->assertSee('6 Semester')
+            ->assertSee('pemrograman, basis data, jaringan komputer')
+            ->assertSee('Perpustakaan Terpadu');
+
+        $this->get('/program-studi/'.$inactive->slug)->assertNotFound();
         $this->get('/program-studi/program-tidak-ada')->assertNotFound();
     }
 
-    public function test_facility_pages_and_missing_slug(): void
+    public function test_facility_pages_show_only_active_records(): void
     {
+        $inactive = Facility::factory()->inactive()->create([
+            'name' => 'Fasilitas Nonaktif Rahasia',
+            'slug' => 'fasilitas-nonaktif-rahasia',
+        ]);
+
         $this->get('/fasilitas')
             ->assertOk()
-            ->assertSee('Laboratorium Otomasi')
-            ->assertSee('Pusat Komputasi')
-            ->assertSee('Perpustakaan');
+            ->assertSee('Perpustakaan Terpadu')
+            ->assertSee('Laboratorium Komputer')
+            ->assertSee('Klinik Kampus')
+            ->assertDontSee($inactive->name);
 
-        $this->get('/fasilitas/pusat-komputasi-keamanan-siber')
+        $this->get('/fasilitas/laboratorium-komputer')
             ->assertOk()
-            ->assertSee('48 Workstation')
-            ->assertSee('Fasilitas Lainnya');
+            ->assertSee('Laboratorium Komputer')
+            ->assertSee('Tersedia enam ruang laboratorium komputer')
+            ->assertSee('Fasilitas Lainnya')
+            ->assertSee('Perpustakaan Terpadu');
 
+        $this->get('/fasilitas/'.$inactive->slug)->assertNotFound();
         $this->get('/fasilitas/fasilitas-tidak-ada')->assertNotFound();
     }
 
-    public function test_news_search_and_pagination(): void
+    public function test_news_pages_search_only_published_news(): void
     {
+        $future = Post::factory()->berita()->create([
+            'title' => 'Berita Terjadwal Masa Depan',
+            'published_at' => now()->addDay(),
+        ]);
+
         $this->get('/berita')
             ->assertOk()
-            ->assertSee('Kontes Mobil Listrik Nasional')
-            ->assertSee('18 Mitra Baru')
-            ->assertSee('Kuliah Umum Arsitektur Cloud')
-            ->assertDontSee('Lini Produksi Mini Berbasis IoT');
+            ->assertSee('Politeknik Nusantara Resmikan Laboratorium Keamanan Siber')
+            ->assertSee('Politeknik Nusantara Gelar Job Fair dan Expo Magang 2027')
+            ->assertSee('Pembukaan Pendaftaran Magang Semester Genap 2026/2027')
+            ->assertDontSee('Draf Berita Kegiatan Bakti Sosial Mahasiswa')
+            ->assertDontSee('Jadwal Ujian Akhir Semester Ganjil 2026/2027')
+            ->assertDontSee($future->title);
 
-        $this->get('/berita?page=2')
+        $this->get('/berita?q=job+fair')
             ->assertOk()
-            ->assertSee('Lini Produksi Mini Berbasis IoT');
-
-        $this->get('/berita?q=cloud')
-            ->assertOk()
-            ->assertSee('Kuliah Umum Arsitektur Cloud')
-            ->assertDontSee('Kontes Mobil Listrik Nasional');
+            ->assertSee('Politeknik Nusantara Gelar Job Fair dan Expo Magang 2027')
+            ->assertSee('1 berita ditemukan')
+            ->assertDontSee('Politeknik Nusantara Resmikan Laboratorium Keamanan Siber');
 
         $this->get('/berita?q=tidak-akan-ketemu')
             ->assertOk()
             ->assertSee('Berita Tidak Ditemukan');
 
-        $this->get('/berita/tim-vokasi-nusantara-raih-juara-1-kontes-mobil-listrik-nasional')
+        $this->get('/berita/politeknik-nusantara-resmikan-laboratorium-keamanan-siber')
             ->assertOk()
-            ->assertSee('Nusantara EV-04')
-            ->assertSee('Berita')
-            ->assertSee('Humas Politeknik Nusantara');
+            ->assertSee('Politeknik Nusantara Resmikan Laboratorium Keamanan Siber')
+            ->assertSee('Fasilitas ini dilengkapi perangkat jaringan, server virtualisasi, dan workstation untuk praktikum mahasiswa.')
+            ->assertSee('Admin Redaksi');
 
+        $this->get('/berita/draf-berita-kegiatan-bakti-sosial-mahasiswa')->assertNotFound();
+        $this->get('/berita/'.$future->slug)->assertNotFound();
         $this->get('/berita/tidak-ada')->assertNotFound();
     }
 
-    public function test_announcement_pages_search_and_missing_slug(): void
+    public function test_news_index_paginates_database_records(): void
     {
+        foreach ([1, 2, 3] as $minutes) {
+            Post::factory()->berita()->create([
+                'title' => 'Berita Tambahan Halaman Satu '.$minutes,
+                'published_at' => now()->subMinutes($minutes),
+            ]);
+        }
+
+        $this->get('/berita')
+            ->assertOk()
+            ->assertSee('Berita Tambahan Halaman Satu 1')
+            ->assertDontSee('Tim Mahasiswa Raih Juara 2 Kompetisi Inovasi Aplikasi Vokasi');
+
+        $this->get('/berita?page=2')
+            ->assertOk()
+            ->assertSee('Tim Mahasiswa Raih Juara 2 Kompetisi Inovasi Aplikasi Vokasi')
+            ->assertSee('Menampilkan', false);
+    }
+
+    public function test_announcement_pages_search_only_published_announcements(): void
+    {
+        $draft = Post::factory()->pengumuman()->draft()->create([
+            'title' => 'Pengumuman Draf Rahasia',
+            'published_at' => null,
+        ]);
+
         $this->get('/pengumuman')
             ->assertOk()
-            ->assertSee('Pembukaan Pendaftaran Magang Industri')
-            ->assertSee('Jadwal Ujian Sertifikasi Kompetensi BNSP')
-            ->assertDontSee('Beasiswa Prestasi Vokasi');
+            ->assertSee('Jadwal Ujian Akhir Semester Ganjil 2026/2027')
+            ->assertSee('Libur Nasional dan Cuti Bersama Hari Raya Natal 2026')
+            ->assertSee('Pengumuman Hasil Seleksi Program Magang Bersertifikat')
+            ->assertDontSee('Politeknik Nusantara Resmikan Laboratorium Keamanan Siber')
+            ->assertDontSee($draft->title);
 
-        $this->get('/pengumuman?page=2')
+        $this->get('/pengumuman?q=ujian')
             ->assertOk()
-            ->assertSee('Beasiswa Prestasi Vokasi');
+            ->assertSee('Jadwal Ujian Akhir Semester Ganjil 2026/2027')
+            ->assertSee('1 pengumuman ditemukan')
+            ->assertDontSee('Pengumuman Hasil Seleksi Program Magang Bersertifikat');
 
         $this->get('/pengumuman?q=KRS')
             ->assertOk()
-            ->assertSee('Pengisian KRS Online')
-            ->assertDontSee('Jadwal Ujian Sertifikasi Kompetensi BNSP');
+            ->assertSee('Pengumuman Tidak Ditemukan');
 
-        $this->get('/pengumuman/pembukaan-pendaftaran-magang-industri-semester-genap-2026-2027')
+        $this->get('/pengumuman/jadwal-ujian-akhir-semester-ganjil-2026-2027')
             ->assertOk()
-            ->assertSee('Portal Karir')
-            ->assertSee('15 Januari 2027');
+            ->assertSee('Jadwal Ujian Akhir Semester Ganjil 2026/2027')
+            ->assertSee('12-23 Januari 2027')
+            ->assertSee('Editor Redaksi');
 
+        $this->get('/pengumuman/'.$draft->slug)->assertNotFound();
         $this->get('/pengumuman/tidak-ada')->assertNotFound();
     }
 
-    public function test_partners_can_be_searched_and_filtered(): void
+    public function test_partners_show_only_active_records_and_support_filters(): void
     {
+        $inactive = Partner::factory()->inactive()->create([
+            'name' => 'Mitra Nonaktif Rahasia',
+            'slug' => 'mitra-nonaktif-rahasia',
+        ]);
+
         $this->get('/mitra')
             ->assertOk()
-            ->assertSee('PT Telkom Indonesia Tbk')
-            ->assertSee('PT Pertamina Hulu Energi');
+            ->assertSee('PT Nusantara Teknologi Digital')
+            ->assertSee('PT Bank Nusantara Mandiri')
+            ->assertSee('CV Kreasi Digital Nusantara')
+            ->assertSee('5 dari 5 Mitra Ditampilkan')
+            ->assertDontSee('PT Manufaktur Presisi Nusantara')
+            ->assertDontSee($inactive->name);
 
-        $this->get('/mitra?sektor=Energi')
+        $this->get('/mitra?sektor=Perbankan')
             ->assertOk()
-            ->assertSee('PT Schneider Electric Indonesia')
-            ->assertSee('PT Pertamina Hulu Energi')
-            ->assertDontSee('PT Telkom Indonesia Tbk');
+            ->assertSee('PT Bank Nusantara Mandiri')
+            ->assertDontSee('PT Nusantara Teknologi Digital');
 
-        $this->get('/mitra?kerja_sama=Rekrutmen')
+        $this->get('/mitra?kerja_sama=MoU')
             ->assertOk()
-            ->assertSee('PT Astra International Tbk')
-            ->assertSee('PT GoTo Gojek Tokopedia Tbk')
-            ->assertDontSee('PT Telkom Indonesia Tbk');
+            ->assertSee('PT Bank Nusantara Mandiri')
+            ->assertSee('PT Energi Surya Nusantara')
+            ->assertDontSee('PT Nusantara Teknologi Digital');
 
-        $this->get('/mitra?q=Telkom')
+        $this->get('/mitra?q=Logistik')
             ->assertOk()
-            ->assertSee('PT Telkom Indonesia Tbk')
-            ->assertDontSee('PT Astra International Tbk');
+            ->assertSee('PT Logistik Nusantara Sejahtera')
+            ->assertDontSee('PT Bank Nusantara Mandiri');
 
         $this->get('/mitra?q=tidak-akan-ketemu')
             ->assertOk()
             ->assertSee('Mitra Industri Tidak Ditemukan');
-    }
 
-    public function test_partner_detail_shows_profile_and_active_vacancies(): void
-    {
-        $this->get('/mitra/pt-telkom-indonesia-tbk')
-            ->assertOk()
-            ->assertSee('PT Telkom Indonesia (Persero) Tbk')
-            ->assertSee('https://www.telkom.co.id')
-            ->assertSee('Junior Cloud Engineer Intern')
-            ->assertSee('145+')
-            ->assertSee('Lowongan Magang di Mitra Ini')
-            ->assertSee('1 Lowongan Aktif')
-            ->assertSee('1 Posisi Aktif Tersedia');
-
-        // Mitra dengan lowongan yang seluruhnya ditutup menghitung 0 lowongan aktif.
-        $this->get('/mitra')
-            ->assertOk()
-            ->assertSee('1 Lowongan Aktif')
-            ->assertSee('0 Lowongan Aktif');
-
-        // PHE hanya punya lowongan yang sudah ditutup, tidak muncul di daftar aktif.
-        $this->get('/mitra/pt-pertamina-hulu-energi')
-            ->assertOk()
-            ->assertSee('Belum Ada Lowongan Aktif')
-            ->assertDontSee('Instrumentation &amp; Control Intern', false);
-
+        $this->get('/mitra/pt-manufaktur-presisi-nusantara')->assertNotFound();
+        $this->get('/mitra/'.$inactive->slug)->assertNotFound();
         $this->get('/mitra/mitra-tidak-ada')->assertNotFound();
     }
 
-    public function test_internships_can_be_searched_and_filtered(): void
+    public function test_partner_detail_shows_active_vacancies_and_contact_information(): void
+    {
+        $this->get('/mitra/pt-nusantara-teknologi-digital')
+            ->assertOk()
+            ->assertSee('PT Nusantara Teknologi Digital')
+            ->assertSee('https://nusantaradigital.co.id')
+            ->assertSee('partnership@nusantaradigital.co.id')
+            ->assertSee('3 Lowongan Aktif')
+            ->assertSee('3 Posisi Aktif Tersedia')
+            ->assertSee('Web Developer Intern')
+            ->assertSee('UI/UX Design Intern')
+            ->assertSee('Software QA Intern')
+            ->assertDontSee('Supply Chain Admin Intern');
+
+        // Mitra dengan lowongan yang sudah ditutup menghitung 0 lowongan aktif.
+        $this->get('/mitra/pt-logistik-nusantara-sejahtera')
+            ->assertOk()
+            ->assertSee('PT Logistik Nusantara Sejahtera')
+            ->assertSee('0 Lowongan Aktif')
+            ->assertSee('Belum Ada Lowongan Aktif')
+            ->assertDontSee('Supply Chain Admin Intern');
+    }
+
+    public function test_internships_can_be_searched_filtered_and_only_visible_records_shown(): void
     {
         $this->get('/magang')
             ->assertOk()
-            ->assertSee('Junior Cloud Engineer Intern')
-            ->assertSee('Instrumentation &amp; Control Intern', false)
-            ->assertSee('6 dari 6 Lowongan Ditampilkan');
-
-        $this->get('/magang?mode=remote')
-            ->assertOk()
-            ->assertSee('Performance Marketing Intern')
-            ->assertDontSee('Junior Cloud Engineer Intern');
+            ->assertSee('Web Developer Intern')
+            ->assertSee('Data Analyst Intern')
+            ->assertSee('Digital Marketing Intern')
+            ->assertSee('6 dari 6 Lowongan Ditampilkan')
+            ->assertDontSee('Supply Chain Admin Intern')
+            ->assertDontSee('Mechanical Engineering Intern')
+            ->assertDontSee('Draf Lowongan Internal Audit Intern');
 
         $this->get('/magang?status=closed')
             ->assertOk()
-            ->assertSee('Instrumentation &amp; Control Intern', false)
-            ->assertDontSee('Junior Cloud Engineer Intern');
+            ->assertSee('Supply Chain Admin Intern')
+            ->assertSee('1 dari 6 Lowongan Ditampilkan')
+            ->assertDontSee('Web Developer Intern');
 
-        $this->get('/magang?mitra=pt-astra-international-tbk')
+        $this->get('/magang?mode=remote')
             ->assertOk()
-            ->assertSee('PLC Automation Intern')
-            ->assertDontSee('Performance Marketing Intern');
+            ->assertSee('Web Developer Intern')
+            ->assertSee('Software QA Intern')
+            ->assertDontSee('UI/UX Design Intern');
 
-        $this->get('/magang?q=cloud')
+        $this->get('/magang?mitra=pt-bank-nusantara-mandiri')
             ->assertOk()
-            ->assertSee('Junior Cloud Engineer Intern')
-            ->assertDontSee('PLC Automation Intern');
+            ->assertSee('Data Analyst Intern')
+            ->assertDontSee('Digital Marketing Intern');
+
+        $this->get('/magang?q=bank')
+            ->assertOk()
+            ->assertSee('Data Analyst Intern')
+            ->assertDontSee('Web Developer Intern');
 
         $this->get('/magang?q=tidak-akan-ketemu')
             ->assertOk()
             ->assertSee('Lowongan Magang Tidak Ditemukan');
+
+        $this->get('/magang?status=tidak-valid')
+            ->assertOk()
+            ->assertSee('Web Developer Intern')
+            ->assertDontSee('Supply Chain Admin Intern');
     }
 
-    public function test_internship_detail_links_to_official_external_url_or_email(): void
+    public function test_internship_detail_shows_apply_action_and_hides_unpublished_vacancies(): void
     {
-        // Lowongan dengan URL pendaftaran eksternal.
-        $this->get('/magang/junior-cloud-engineer-intern')
+        $this->get('/magang/web-developer-intern-pt-nusantara-teknologi-digital')
             ->assertOk()
-            ->assertSee('Lamar Sekarang')
-            ->assertSee('href="https://www.telkom.co.id/karir"', false)
+            ->assertSee('Web Developer Intern')
+            ->assertSee('PT Nusantara Teknologi Digital')
+            ->assertSee('https://karier.nusantaradigital.co.id/magang/web-developer')
             ->assertSee('rel="noopener noreferrer"', false)
-            ->assertSee('Deskripsi Tugas')
-            ->assertSee('Persyaratan Pelamar')
-            ->assertSee('Rp 2.500.000 / bln');
+            ->assertSee('Mengembangkan fitur aplikasi web internal')
+            ->assertSee('Mahasiswa semester 5 atau 6 jurusan Teknik Informatika')
+            ->assertSee('Lamar Sekarang');
 
-        // Lowongan dengan pendaftaran via email resmi mitra.
-        $this->get('/magang/plc-automation-intern')
+        $this->get('/magang/data-analyst-intern-pt-bank-nusantara-mandiri')
             ->assertOk()
-            ->assertSee('Lamar Sekarang')
-            ->assertSee('href="mailto:rekrutmen@astra.co.id"', false)
-            ->assertSee('Kirim lamaran melalui email resmi mitra');
+            ->assertSee('Data Analyst Intern')
+            ->assertSee('Membantu tim analitik dalam mengolah data transaksi');
 
+        $this->get('/magang/draf-lowongan-internal-audit-intern')->assertNotFound();
+        $this->get('/magang/mechanical-engineering-intern-pt-manufaktur-presisi-nusantara')->assertNotFound();
         $this->get('/magang/tidak-ada')->assertNotFound();
     }
 
     public function test_closed_internship_has_disabled_apply_button(): void
     {
-        $this->get('/magang/instrumentation-control-intern')
+        $this->get('/magang/supply-chain-admin-intern-pt-logistik-nusantara-sejahtera')
             ->assertOk()
-            ->assertSee('Instrumentation &amp; Control Intern', false)
+            ->assertSee('Supply Chain Admin Intern')
             ->assertSee('Ditutup')
             ->assertSee('Lamar Sekarang')
             ->assertSee('disabled', false)
-            ->assertSee('Pendaftaran lowongan ini telah ditutup')
-            ->assertDontSee('mailto:rekrutmen@phe.pertamina.com', false);
+            ->assertSee('Pendaftaran lowongan ini telah ditutup.')
+            ->assertDontSee('https://karier.logistiknusantara.co.id/magang/supply-chain-admin', false);
+    }
+
+    public function test_internship_with_email_application_shows_mailto_action(): void
+    {
+        $partner = Partner::where('slug', 'pt-nusantara-teknologi-digital')->firstOrFail();
+
+        $job = Internship::factory()->create([
+            'partner_id' => $partner->id,
+            'title' => 'Email Application Intern',
+            'slug' => 'email-application-intern',
+            'apply_url' => null,
+            'apply_email' => 'rekrutmen.uji@example.com',
+        ]);
+
+        $this->get('/magang/'.$job->slug)
+            ->assertOk()
+            ->assertSee('Email Application Intern')
+            ->assertSee('mailto:rekrutmen.uji@example.com')
+            ->assertSee('Lamar Sekarang');
+    }
+
+    public function test_footer_shows_only_active_site_links(): void
+    {
+        $inactive = SiteLink::factory()->inactive()->create(['label' => 'Tautan Nonaktif Footer']);
+        $active = SiteLink::factory()->create(['label' => 'Tautan Aktif Footer']);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('SIAKAD')
+            ->assertSee('Tautan Aktif Footer')
+            ->assertDontSee($inactive->label);
     }
 }

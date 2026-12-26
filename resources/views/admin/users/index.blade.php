@@ -5,12 +5,15 @@
 
 @section('content')
     <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden flex flex-col">
-        <div class="p-gutter-lg border-b border-light-outline-variant flex flex-col gap-gutter-xs">
-            <h2 class="font-title text-title-lg text-light-on-surface">Daftar Pengguna Panel Admin</h2>
-            <p class="font-body text-body-md text-light-on-surface-variant">
-                Kelola akun admin dan editor yang memiliki akses ke panel administrasi.
-            </p>
-        </div>
+        @include('admin.partials.index-header', [
+            'title' => 'Daftar Pengguna Panel Admin',
+            'description' => 'Kelola akun admin dan editor yang memiliki akses ke panel administrasi.',
+            'searchAction' => route('admin.users.index'),
+            'q' => $q,
+            'placeholder' => 'Cari nama atau email...',
+            'createUrl' => route('admin.users.create'),
+            'createLabel' => 'Tambah Pengguna',
+        ])
 
         <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
@@ -20,6 +23,7 @@
                         <th class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant whitespace-nowrap">Email</th>
                         <th class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant whitespace-nowrap">Peran</th>
                         <th class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant whitespace-nowrap">Status Verifikasi</th>
+                        <th class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant whitespace-nowrap text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-light-outline-variant">
@@ -37,10 +41,16 @@
                             <td class="px-gutter-md py-gutter-md font-body text-body-md text-light-on-surface-variant whitespace-nowrap">
                                 {{ $user->email_verified_at ? 'Terverifikasi' : 'Belum terverifikasi' }}
                             </td>
+                            <td class="px-gutter-md py-gutter-md text-right whitespace-nowrap">
+                                @include('admin.partials.actions', [
+                                    'editUrl' => route('admin.users.edit', $user->id),
+                                    'destroyUrl' => route('admin.users.destroy', $user->id),
+                                ])
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="px-gutter-md py-gutter-xl text-center font-body text-body-md text-light-on-surface-variant">
+                            <td colspan="5" class="px-gutter-md py-gutter-xl text-center font-body text-body-md text-light-on-surface-variant">
                                 Belum ada pengguna terdaftar.
                             </td>
                         </tr>
@@ -50,9 +60,7 @@
         </div>
 
         @if ($users->hasPages())
-            <div class="p-gutter-md border-t border-light-outline-variant">
-                {{ $users->links() }}
-            </div>
+            <div class="p-gutter-md border-t border-light-outline-variant">{{ $users->links() }}</div>
         @endif
     </section>
 @endsection

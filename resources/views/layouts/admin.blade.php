@@ -121,6 +121,13 @@
                     </div>
                 @endif
 
+                @if (session('error'))
+                    <div class="rounded bg-amber-surface text-on-amber-surface px-gutter-md py-gutter-sm flex items-center gap-gutter-sm" role="alert">
+                        <x-icon name="error" class="text-title-md shrink-0" />
+                        <span class="font-body text-body-md">{{ session('error') }}</span>
+                    </div>
+                @endif
+
                 @yield('content')
             </main>
         </div>

@@ -3,27 +3,34 @@
 namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Portal\Concerns\HasFacilityData;
+use App\Models\Facility;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
 
 class FacilityController extends Controller
 {
-    use HasFacilityData;
-
-    public function index(): View
+    public function index(Request $request): View
     {
+        $facilities = Facility::active()
+            ->ordered()
+            ->paginate(9)
+            ->withQueryString();
+
         return view('public.facilities.index', [
-            'facilities' => $this->facilities(),
+            'facilities' => $facilities,
+            'totalAll' => $facilities->total(),
         ]);
     }
 
     public function show(string $slug): View
     {
-        $facility = $this->findFacility($slug) ?? abort(404);
-        $others = array_values(array_filter(
-            $this->facilities(),
-            fn (array $item): bool => $item['slug'] !== $slug
-        ));
+        $facility = Facility::active()->where('slug', $slug)->firstOrFail();
+
+        $others = Facility::active()
+            ->where('id', '!=', $facility->id)
+            ->ordered()
+            ->limit(4)
+            ->get();
 
         return view('public.facilities.show', [
             'facility' => $facility,

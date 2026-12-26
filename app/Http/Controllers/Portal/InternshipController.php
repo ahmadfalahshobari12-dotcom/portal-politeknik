@@ -3,33 +3,36 @@
 namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Portal\Concerns\HasInternshipData;
-use App\Http\Controllers\Portal\Concerns\HasPartnerData;
-use App\Http\Controllers\Portal\Concerns\ProvidesPortalData;
+use App\Models\Internship;
+use App\Models\Partner;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
 class InternshipController extends Controller
 {
-    use ProvidesPortalData;
-    use HasPartnerData;
-    use HasInternshipData;
-
     public function index(Request $request): View
     {
-        $q = $this->clean($request->query('q'));
-        $partnerSlug = $this->clean($request->query('mitra'), 100);
-        $mode = $this->clean($request->query('mode'), 20);
-        $status = $this->clean($request->query('status'), 20);
+        $q = mb_substr(trim((string) $request->query('q')), 0, 100);
+        $partnerSlug = mb_substr(trim((string) $request->query('mitra')), 0, 100);
+        $mode = mb_substr(trim((string) $request->query('mode')), 0, 20);
+        $status = mb_substr(trim((string) $request->query('status')), 0, 20);
 
-        $partners = $this->partners();
-        $modeOptions = $this->workModes();
-        $statusOptions = $this->vacancyStatuses();
+        $partnerOptions = Partner::active()
+            ->orderBy('name')
+            ->pluck('name', 'slug')
+            ->all();
 
-        $partnerOptions = [];
-        foreach ($partners as $partner) {
-            $partnerOptions[$partner['slug']] = $partner['short_name'];
-        }
+        $modeOptions = [
+            Internship::WORK_MODE_ONSITE => ['label' => 'On-site'],
+            Internship::WORK_MODE_HYBRID => ['label' => 'Hybrid'],
+            Internship::WORK_MODE_REMOTE => ['label' => 'Remote'],
+        ];
+
+        $statusOptions = [
+            Internship::STATUS_OPEN => ['label' => 'Dibuka'],
+            Internship::STATUS_CLOSED => ['label' => 'Ditutup'],
+        ];
 
         if (! array_key_exists($partnerSlug, $partnerOptions)) {
             $partnerSlug = '';
@@ -40,42 +43,38 @@ class InternshipController extends Controller
         }
 
         if (! array_key_exists($status, $statusOptions)) {
-            $status = '';
+            $status = Internship::STATUS_OPEN;
         }
 
-        $jobs = $this->internships();
+        $jobs = Internship::query()
+            ->with('partner')
+            ->visible()
+            ->where('status', $status)
+            ->when($q !== '', function (Builder $query) use ($q) {
+                $term = "%{$q}%";
 
-        if ($q !== '') {
-            $jobs = array_filter($jobs, function (array $job) use ($q): bool {
-                $partnerName = $job['partner']['short_name'] ?? '';
-                $haystack = implode(' ', [
-                    $job['title'],
-                    $partnerName,
-                    $job['partner']['sector_label'] ?? '',
-                    $job['location_full'],
-                    $job['summary'],
-                ]);
-
-                return mb_stripos($haystack, $q) !== false;
-            });
-        }
-
-        if ($partnerSlug !== '') {
-            $jobs = array_filter($jobs, fn (array $job): bool => $job['partner_slug'] === $partnerSlug);
-        }
-
-        if ($mode !== '') {
-            $jobs = array_filter($jobs, fn (array $job): bool => $job['mode'] === $mode);
-        }
-
-        if ($status !== '') {
-            $jobs = array_filter($jobs, fn (array $job): bool => $job['status'] === $status);
-        }
-
-        $jobs = array_values($jobs);
+                $query->where(function (Builder $query) use ($term) {
+                    $query->whereLike('title', $term)
+                        ->orWhereLike('location', $term)
+                        ->orWhereLike('description', $term)
+                        ->orWhereLike('requirements', $term)
+                        ->orWhereHas('partner', function (Builder $query) use ($term) {
+                            $query->whereLike('name', $term)
+                                ->orWhereLike('sector', $term);
+                        });
+                });
+            })
+            ->when($partnerSlug !== '', function (Builder $query) use ($partnerSlug) {
+                $query->whereHas('partner', fn (Builder $query) => $query->where('slug', $partnerSlug));
+            })
+            ->when($mode !== '', fn (Builder $query) => $query->where('work_mode', $mode))
+            ->orderBy('deadline')
+            ->orderByDesc('id')
+            ->paginate(6)
+            ->withQueryString();
 
         return view('public.internships.index', [
-            'jobs' => $this->paginate($jobs, 6, $request),
+            'jobs' => $jobs,
             'q' => $q,
             'partnerSlug' => $partnerSlug,
             'mode' => $mode,
@@ -83,18 +82,25 @@ class InternshipController extends Controller
             'partnerOptions' => $partnerOptions,
             'modeOptions' => $modeOptions,
             'statusOptions' => $statusOptions,
-            'resultCount' => count($jobs),
-            'totalAll' => count($this->internships()),
+            'resultCount' => $jobs->total(),
+            'totalAll' => Internship::published()->count(),
         ]);
     }
 
     public function show(string $slug): View
     {
-        $job = $this->findInternship($slug) ?? abort(404);
-        $otherVacancies = array_values(array_filter(
-            $this->internshipsByPartner($job['partner_slug'], true),
-            fn (array $item): bool => $item['slug'] !== $slug
-        ));
+        $job = Internship::with('partner')
+            ->visible()
+            ->where('slug', $slug)
+            ->firstOrFail();
+
+        $otherVacancies = Internship::with('partner')
+            ->published()
+            ->where('partner_id', $job->partner_id)
+            ->where('id', '!=', $job->id)
+            ->orderBy('deadline')
+            ->orderByDesc('id')
+            ->get();
 
         return view('public.internships.show', [
             'job' => $job,

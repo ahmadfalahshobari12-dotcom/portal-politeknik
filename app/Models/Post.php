@@ -59,4 +59,44 @@ class Post extends Model
     {
         return $query->where('type', $type);
     }
+
+    public function getTypeLabelAttribute(): string
+    {
+        return $this->type === self::TYPE_BERITA ? 'Berita' : 'Pengumuman';
+    }
+
+    public function getUrlAttribute(): string
+    {
+        return $this->type === self::TYPE_BERITA
+            ? route('news.show', $this->slug)
+            : route('announcements.show', $this->slug);
+    }
+
+    public function getDateLongAttribute(): string
+    {
+        return ($this->published_at ?? $this->created_at ?? now())
+            ->copy()->locale('id')->translatedFormat('j F Y');
+    }
+
+    public function getDateShortAttribute(): string
+    {
+        return ($this->published_at ?? $this->created_at ?? now())
+            ->copy()->locale('id')->translatedFormat('d M Y');
+    }
+
+    public function getDayAttribute(): string
+    {
+        return ($this->published_at ?? $this->created_at ?? now())->format('d');
+    }
+
+    public function getMonthAttribute(): string
+    {
+        return mb_strtoupper(($this->published_at ?? $this->created_at ?? now())
+            ->copy()->locale('id')->translatedFormat('M'));
+    }
+
+    public function getImageUrlAttribute(): ?string
+    {
+        return \App\Support\Media::url($this->image);
+    }
 }

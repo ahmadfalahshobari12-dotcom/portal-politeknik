@@ -57,22 +57,22 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
         Route::post('logout', [AuthController::class, 'logout'])->name('logout');
 
-        // Modul khusus admin
+        // Modul khusus admin (editor ditolak 403 oleh middleware role + Policy)
         Route::middleware('role:admin')->group(function () {
-            Route::get('users', [UserController::class, 'index'])->name('users.index');
-            Route::get('pages', [PageController::class, 'index'])->name('pages.index');
-            Route::get('study-programs', [StudyProgramController::class, 'index'])->name('study-programs.index');
-            Route::get('facilities', [FacilityController::class, 'index'])->name('facilities.index');
-            Route::get('hero-slides', [HeroSlideController::class, 'index'])->name('hero-slides.index');
-            Route::get('testimonials', [TestimonialController::class, 'index'])->name('testimonials.index');
-            Route::get('site-links', [SiteLinkController::class, 'index'])->name('site-links.index');
+            Route::resource('users', UserController::class)->except(['show'])->parameters(['users' => 'id']);
+            Route::resource('pages', PageController::class)->except(['show'])->parameters(['pages' => 'id']);
+            Route::resource('study-programs', StudyProgramController::class)->except(['show'])->parameters(['study-programs' => 'id']);
+            Route::resource('facilities', FacilityController::class)->except(['show'])->parameters(['facilities' => 'id']);
+            Route::resource('hero-slides', HeroSlideController::class)->except(['show'])->parameters(['hero-slides' => 'id']);
+            Route::resource('testimonials', TestimonialController::class)->except(['show'])->parameters(['testimonials' => 'id']);
+            Route::resource('site-links', SiteLinkController::class)->except(['show'])->parameters(['site-links' => 'id']);
         });
 
         // Modul yang dapat dikelola admin dan editor
         Route::middleware('role:admin,editor')->group(function () {
-            Route::get('posts', [PostController::class, 'index'])->name('posts.index');
-            Route::get('partners', [PartnerController::class, 'index'])->name('partners.index');
-            Route::get('internships', [InternshipController::class, 'index'])->name('internships.index');
+            Route::resource('posts', PostController::class)->except(['show'])->parameters(['posts' => 'id']);
+            Route::resource('partners', PartnerController::class)->except(['show'])->parameters(['partners' => 'id']);
+            Route::resource('internships', InternshipController::class)->except(['show'])->parameters(['internships' => 'id']);
         });
     });
 });

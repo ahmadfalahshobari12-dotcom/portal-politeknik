@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Program Studi — Politeknik Nusantara')
+@section('title', 'Program Studi - Politeknik Nusantara')
 @section('meta_description', 'Program studi vokasi jenjang Diploma 3 (D3) dan Sarjana Terapan (D4) Politeknik Nusantara dengan kurikulum tersertifikasi industri.')
 
 @section('content')
@@ -31,7 +31,7 @@
             </div>
 
             <p class="font-label text-label-md text-light-on-surface-variant tabular-nums">
-                {{ count($programs) }} dari {{ $totalAll }} Program Studi Ditampilkan
+                {{ $programs->count() }} dari {{ $totalAll }} Program Studi Ditampilkan
             </p>
         </div>
     </section>
@@ -39,27 +39,30 @@
     {{-- DAFTAR PROGRAM STUDI --}}
     <section class="py-section-sm lg:py-section bg-light-surface">
         <div class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-lg flex flex-col gap-gutter-xl">
-            @if (count($programs) > 0)
+            @if ($programs->count() > 0)
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg items-stretch">
                     @foreach ($programs as $program)
-                        <article class="h-full flex flex-col justify-between bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg gap-gutter-md shadow-sm hover:border-teal-accent transition-colors duration-150">
+                        <article class="h-full flex flex-col justify-between bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg gap-gutter-md shadow-sm hover:border-teal-accent transition-colors duration-150 min-w-0">
                             <div class="flex flex-col gap-gutter-md">
                                 <div class="flex flex-wrap items-center justify-between gap-gutter-xs">
-                                    <x-badge variant="navy">{{ $program['jenjang_label'] }}</x-badge>
-                                    <x-badge variant="teal">{{ $program['accreditation'] }}</x-badge>
+                                    <x-badge variant="navy">{{ $program->degree_label }}</x-badge>
+                                    <x-badge variant="teal">{{ $program->accreditation ?: 'Terakreditasi' }}</x-badge>
                                 </div>
+                                @if ($program->image_url)
+                                    <img src="{{ $program->image_url }}" alt="{{ $program->name }}" class="w-full aspect-video object-cover rounded border border-light-outline-variant" loading="lazy">
+                                @endif
                                 <div class="flex items-start gap-gutter-sm">
-                                    <x-icon :name="$program['icon']" class="text-teal-deep text-headline-sm mt-0.5" />
-                                    <h2 class="font-title text-title-lg text-light-on-surface text-balance">
-                                        <a href="{{ route('study-programs.show', $program['slug']) }}" class="rounded hover:text-teal-deep transition-colors duration-150">{{ $program['name'] }}</a>
+                                    <x-icon :name="$program->degree === 'D4' ? 'engineering' : 'computer'" class="text-teal-deep text-headline-sm mt-0.5" />
+                                    <h2 class="font-title text-title-lg text-light-on-surface text-balance break-words">
+                                        <a href="{{ route('study-programs.show', $program->slug) }}" class="rounded hover:text-teal-deep transition-colors duration-150">{{ $program->name }}</a>
                                     </h2>
                                 </div>
-                                <p class="font-body text-body-md text-light-on-surface-variant">{{ $program['list_summary'] }}</p>
+                                <p class="font-body text-body-md text-light-on-surface-variant">{{ $program->description }}</p>
                             </div>
 
                             <footer class="pt-gutter-md border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
-                                <span class="font-label text-label-sm text-light-on-surface-variant tabular-nums">{{ $program['duration'] }} · {{ $program['sks'] }}</span>
-                                <a href="{{ route('study-programs.show', $program['slug']) }}" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-teal-deep hover:text-deep-navy transition-colors duration-150 rounded">
+                                <span class="font-label text-label-sm text-light-on-surface-variant tabular-nums">{{ $program->duration ?: 'Masa studi fleksibel' }}</span>
+                                <a href="{{ route('study-programs.show', $program->slug) }}" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-teal-deep hover:text-deep-navy transition-colors duration-150 rounded">
                                     <span>Lihat Detail</span>
                                     <x-icon name="arrow_forward" class="text-title-md" />
                                 </a>

@@ -40,6 +40,20 @@ class StudyProgram extends Model
         return $query->where('is_active', true);
     }
 
+    public function getDegreeLabelAttribute(): string
+    {
+        return match ($this->degree) {
+            'D4' => 'D4 Sarjana Terapan',
+            'D3' => 'D3 Ahli Madya',
+            default => (string) $this->degree,
+        };
+    }
+
+    public function getImageUrlAttribute(): ?string
+    {
+        return \App\Support\Media::url($this->image);
+    }
+
     public function scopeOrdered(Builder $query): Builder
     {
         return $query->orderBy('sort_order')->orderBy('name');

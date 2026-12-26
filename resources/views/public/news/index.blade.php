@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Berita Kampus — Politeknik Nusantara')
+@section('title', 'Berita Kampus - Politeknik Nusantara')
 @section('meta_description', 'Berita terkini seputar prestasi mahasiswa, kerja sama industri, kegiatan akademik, dan fasilitas Politeknik Nusantara.')
 
 @section('content')
@@ -42,7 +42,7 @@
 
             <p class="font-label text-label-md text-light-on-surface-variant tabular-nums" role="status">
                 @if ($q !== '')
-                    {{ $resultCount }} berita ditemukan untuk “{{ $q }}” dari {{ $totalAll }} berita
+                    {{ $resultCount }} berita ditemukan untuk "{{ $q }}" dari {{ $totalAll }} berita
                 @else
                     {{ $totalAll }} berita tersedia
                 @endif

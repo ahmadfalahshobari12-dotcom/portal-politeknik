@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Fasilitas Kampus — Politeknik Nusantara')
-@section('meta_description', 'Fasilitas praktik Politeknik Nusantara: laboratorium otomasi & robotika, pusat komputasi & keamanan siber, serta perpustakaan dan ruang kolaborasi.')
+@section('title', 'Fasilitas Kampus - Politeknik Nusantara')
+@section('meta_description', 'Fasilitas praktik Politeknik Nusantara: laboratorium komputer, laboratorium jaringan dan keamanan siber, bengkel manufaktur, perpustakaan, dan klinik kampus.')
 
 @section('content')
     <x-page-header
@@ -14,44 +14,48 @@
 
     <section class="py-section-sm lg:py-section bg-light-surface">
         <div class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-lg flex flex-col gap-gutter-xl">
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
-                @foreach ($facilities as $facility)
-                    <article class="h-full flex flex-col bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden shadow-sm hover:border-teal-accent transition-colors duration-150">
-                        <a href="{{ route('facilities.show', $facility['slug']) }}" class="block overflow-hidden" tabindex="-1" aria-hidden="true">
-                            <img src="{{ asset($facility['image']) }}" alt="{{ $facility['image_alt'] }}"
-                                 class="w-full aspect-video object-cover" loading="lazy">
-                        </a>
+            @if ($facilities->count() > 0)
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg items-stretch">
+                    @foreach ($facilities as $facility)
+                        <article class="h-full flex flex-col bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden shadow-sm hover:border-teal-accent transition-colors duration-150 min-w-0">
+                            <a href="{{ route('facilities.show', $facility->slug) }}" class="block overflow-hidden" tabindex="-1" aria-hidden="true">
+                                @if ($facility->image_url)
+                                    <img src="{{ $facility->image_url }}" alt="{{ $facility->name }}"
+                                         class="w-full aspect-video object-cover" loading="lazy">
+                                @else
+                                    <span class="w-full aspect-video bg-teal-surface text-teal-deep flex items-center justify-center">
+                                        <x-icon name="apartment" class="text-[44px]" />
+                                    </span>
+                                @endif
+                            </a>
 
-                        <div class="p-gutter-lg flex flex-col gap-gutter-sm flex-1">
-                            <div class="flex items-center justify-between gap-gutter-xs">
-                                <x-badge :variant="$facility['badge']">{{ $facility['category'] }}</x-badge>
+                            <div class="p-gutter-lg flex flex-col gap-gutter-sm flex-1">
+                                <div class="flex items-center justify-between gap-gutter-xs">
+                                    <x-badge variant="teal">Fasilitas Kampus</x-badge>
+                                </div>
+
+                                <h2 class="font-title text-title-lg text-light-on-surface text-balance break-words">
+                                    <a href="{{ route('facilities.show', $facility->slug) }}" class="rounded hover:text-teal-deep transition-colors duration-150">{{ $facility->name }}</a>
+                                </h2>
+
+                                <p class="font-body text-body-md text-light-on-surface-variant text-pretty">{{ $facility->description }}</p>
                             </div>
 
-                            <h2 class="font-title text-title-lg text-light-on-surface text-balance">
-                                <a href="{{ route('facilities.show', $facility['slug']) }}" class="rounded hover:text-teal-deep transition-colors duration-150">{{ $facility['name'] }}</a>
-                            </h2>
+                            <div class="px-gutter-lg pb-gutter-lg pt-gutter-xs">
+                                <a href="{{ route('facilities.show', $facility->slug) }}" class="btn btn-navy w-full py-gutter-sm text-label-md">
+                                    <span>Lihat Detail Fasilitas</span>
+                                    <x-icon name="arrow_forward" class="text-title-md" />
+                                </a>
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
 
-                            <p class="font-body text-body-md text-light-on-surface-variant text-pretty">{{ $facility['summary'] }}</p>
-
-                            <ul class="flex flex-col gap-gutter-xs pt-gutter-xs text-light-on-surface-variant">
-                                @foreach ($facility['specs'] as $spec)
-                                    <li class="flex items-center gap-gutter-xs">
-                                        <x-icon :name="$spec['icon']" class="text-title-md text-teal-deep" />
-                                        <span class="font-label text-label-md">{{ $spec['label'] }}</span>
-                                    </li>
-                                @endforeach
-                            </ul>
-                        </div>
-
-                        <div class="px-gutter-lg pb-gutter-lg pt-gutter-xs">
-                            <a href="{{ route('facilities.show', $facility['slug']) }}" class="btn btn-navy w-full py-gutter-sm text-label-md">
-                                <span>Lihat Detail Fasilitas</span>
-                                <x-icon name="arrow_forward" class="text-title-md" />
-                            </a>
-                        </div>
-                    </article>
-                @endforeach
-            </div>
+                <x-pagination :paginator="$facilities" />
+            @else
+                <x-empty-state icon="apartment" title="Data Fasilitas Belum Tersedia"
+                               description="Informasi fasilitas kampus akan segera ditampilkan." />
+            @endif
 
             <div class="card p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
                 <div class="flex flex-col gap-gutter-xs">

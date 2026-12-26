@@ -46,6 +46,22 @@ class Partner extends Model
         return $query->where('is_active', true);
     }
 
+    public function getInitialsAttribute(): string
+    {
+        $words = preg_split('/\s+/', trim($this->name)) ?: [];
+
+        return collect($words)
+            ->filter()
+            ->take(3)
+            ->map(fn (string $word): string => mb_strtoupper(mb_substr($word, 0, 1)))
+            ->implode('');
+    }
+
+    public function getLogoUrlAttribute(): ?string
+    {
+        return \App\Support\Media::url($this->logo);
+    }
+
     public function scopeOrdered(Builder $query): Builder
     {
         return $query->orderBy('name');

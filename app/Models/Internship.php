@@ -69,4 +69,26 @@ class Internship extends Model
     {
         return $query->where('work_mode', $workMode);
     }
+
+    public function scopeVisible(Builder $query): Builder
+    {
+        return $query
+            ->where('is_published', true)
+            ->whereHas('partner', fn (Builder $query) => $query->where('is_active', true));
+    }
+
+    public function getWorkModeLabelAttribute(): string
+    {
+        return match ($this->work_mode) {
+            self::WORK_MODE_ONSITE => 'On-site',
+            self::WORK_MODE_HYBRID => 'Hybrid',
+            self::WORK_MODE_REMOTE => 'Remote',
+            default => (string) $this->work_mode,
+        };
+    }
+
+    public function getIsOpenAttribute(): bool
+    {
+        return $this->status === self::STATUS_OPEN;
+    }
 }

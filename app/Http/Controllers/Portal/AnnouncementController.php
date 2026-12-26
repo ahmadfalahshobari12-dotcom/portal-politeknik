@@ -3,41 +3,61 @@
 namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Portal\Concerns\HasPostData;
-use App\Http\Controllers\Portal\Concerns\ProvidesPortalData;
+use App\Models\Post;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
 class AnnouncementController extends Controller
 {
-    use ProvidesPortalData;
-    use HasPostData;
-
     public function index(Request $request): View
     {
-        $q = $this->clean($request->query('q'));
-        $allAnnouncements = $this->postsByType('pengumuman');
-        $announcements = $this->searchPosts($allAnnouncements, $q);
+        $q = mb_substr(trim((string) $request->query('q')), 0, 100);
+
+        $announcements = Post::query()
+            ->published()
+            ->ofType(Post::TYPE_PENGUMUMAN)
+            ->when($q !== '', function (Builder $query) use ($q) {
+                $term = "%{$q}%";
+
+                $query->where(function (Builder $query) use ($term) {
+                    $query->whereLike('title', $term)
+                        ->orWhereLike('excerpt', $term)
+                        ->orWhereLike('body', $term);
+                });
+            })
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->paginate(6)
+            ->withQueryString();
 
         return view('public.announcements.index', [
-            'announcements' => $this->paginate($announcements, 3, $request),
+            'announcements' => $announcements,
             'q' => $q,
-            'totalAll' => count($allAnnouncements),
-            'resultCount' => count($announcements),
+            'totalAll' => Post::published()->ofType(Post::TYPE_PENGUMUMAN)->count(),
+            'resultCount' => $announcements->total(),
         ]);
     }
 
     public function show(string $slug): View
     {
-        $post = $this->findPost('pengumuman', $slug) ?? abort(404);
-        $related = array_values(array_filter(
-            $this->posts(),
-            fn (array $item): bool => $item['slug'] !== $slug
-        ));
+        $post = Post::with('user')
+            ->published()
+            ->ofType(Post::TYPE_PENGUMUMAN)
+            ->where('slug', $slug)
+            ->firstOrFail();
+
+        $related = Post::query()
+            ->published()
+            ->where('id', '!=', $post->id)
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->limit(4)
+            ->get();
 
         return view('public.announcements.show', [
             'post' => $post,
-            'related' => array_slice($related, 0, 3),
+            'related' => $related,
         ]);
     }
 }
