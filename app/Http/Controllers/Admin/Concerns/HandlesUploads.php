@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Concerns;
 
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 trait HandlesUploads
@@ -17,7 +18,24 @@ trait HandlesUploads
         }
 
         $disk = config('filesystems.default');
-        $path = $file->store($directory, $disk);
+
+        try {
+            $path = $file->store($directory, $disk);
+        } catch (\Throwable $exception) {
+            Log::error('Upload gambar gagal.', [
+                'disk' => $disk,
+                'has_key' => filled(config("filesystems.disks.{$disk}.key")),
+                'has_secret' => filled(config("filesystems.disks.{$disk}.secret")),
+                'has_bucket' => filled(config("filesystems.disks.{$disk}.bucket")),
+                'has_endpoint' => filled(config("filesystems.disks.{$disk}.endpoint")),
+                'has_env_s3_key' => filled(getenv('S3_ACCESS_KEY_ID')),
+                'has_env_aws_key' => filled(getenv('AWS_ACCESS_KEY_ID')),
+                'has_server_aws_key' => filled($_SERVER['AWS_ACCESS_KEY_ID'] ?? null),
+                'error' => $exception->getMessage(),
+            ]);
+
+            throw $exception;
+        }
 
         if ($path === false || blank($path)) {
             throw new \RuntimeException("Gagal mengunggah gambar ke disk [{$disk}].");

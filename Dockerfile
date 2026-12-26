@@ -23,7 +23,7 @@ RUN install-php-extensions \
 
 # Pakai konfigurasi produksi & longgarkan batas unggah gambar
 RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
-    && printf "upload_max_filesize=10M\npost_max_size=12M\nmemory_limit=256M\n" > "$PHP_INI_DIR/conf.d/custom.ini"
+    && printf "variables_order=EGPCS\nupload_max_filesize=10M\npost_max_size=12M\nmemory_limit=256M\n" > "$PHP_INI_DIR/conf.d/custom.ini"
 
 # Pasang Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
