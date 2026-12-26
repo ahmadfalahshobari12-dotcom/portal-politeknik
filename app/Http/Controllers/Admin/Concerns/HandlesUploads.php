@@ -17,12 +17,17 @@ trait HandlesUploads
         }
 
         $disk = config('filesystems.default');
+        $path = $file->store($directory, $disk);
 
-        if ($oldPath) {
+        if ($path === false || blank($path)) {
+            throw new \RuntimeException("Gagal mengunggah gambar ke disk [{$disk}].");
+        }
+
+        if ($oldPath && $oldPath !== $path) {
             $this->deleteUploadedImage($oldPath);
         }
 
-        return $file->store($directory, $disk);
+        return $path;
     }
 
     /**
